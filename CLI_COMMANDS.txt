@@ -1,0 +1,87 @@
+ 1. Build
+  export JAVA_HOME="C:/Program Files/OpenLogic/jdk-21.0.7.6-hotspot"
+  export PATH="$JAVA_HOME/bin:$PATH"
+  mvn clean package -DskipTests
+
+  2. Verify credentials
+  java -jar module-app/target/autotrader.jar --mode=auth-check
+
+  3. Verify candle feed is working
+  java -jar module-app/target/autotrader.jar --mode=candles --count=10
+
+  4. Run backtest (default 1500 bars)
+  java -jar module-app/target/autotrader.jar --mode=backtest
+
+  5. Run backtest with custom bar count
+  java -jar module-app/target/autotrader.jar --mode=backtest --count=1500
+
+  6. Start paper trading
+  java -jar module-app/target/autotrader.jar --mode=paper
+
+  7. Generate Excel report manually
+  java -jar module-app/target/autotrader.jar --mode=report
+
+  8. Start live trading (simulated — no real orders)
+  java -jar module-app/target/autotrader.jar --mode=live
+
+  9. Start live trading (real broker orders)
+  java -jar module-app/target/autotrader.jar --mode=live --live=true
+
+  ---
+  Quick tuning reference — edit application.yml before rebuild:
+
+  ┌─────────────────────────┬───────────────────────────┬─────────┐
+  │        Parameter        │            Key            │ Current │
+  ├─────────────────────────┼───────────────────────────┼─────────┤
+  │ ADX period              │ adx-period                │ 7       │
+  ├─────────────────────────┼───────────────────────────┼─────────┤
+  │ ADX min threshold       │ adx-min-threshold         │ 10.0    │
+  ├─────────────────────────┼───────────────────────────┼─────────┤
+  │ Cooldown between trades │ backtest.cooldown-minutes │ 5       │
+  ├─────────────────────────┼───────────────────────────┼─────────┤
+  │ SL cap                  │ max-sl-pts                │ 8.0     │
+  ├─────────────────────────┼───────────────────────────┼─────────┤
+  │ RR ratio                │ reward-ratio              │ 2.0     │
+  ├─────────────────────────┼───────────────────────────┼─────────┤
+  │ Session filter          │ session-filter-enabled    │ false   │
+  └─────────────────────────┴───────────────────────────┴─────────┘
+  
+   New --mode=trade commands:
+
+  # Place a LONG order with SL at 4580
+  java -jar autotrader.jar --mode=trade --action=buy --sl=4580.00
+
+  # Place a SHORT order with SL at 4650
+  java -jar autotrader.jar --mode=trade --action=sell --sl=4650.00
+
+  # List all open positions (verify broker connectivity)
+  java -jar module-app/target/autotrader.jar --mode=trade --action=positions
+
+  # Close a specific position by its broker ID
+  java -jar autotrader.jar --mode=trade --action=close --position-id=123456
+
+  The recommended test sequence:
+  1. --action=positions — confirm broker connection works
+  2. --action=buy --sl=<price> — place a test order
+  3. --action=positions — confirm it appears
+  4. --action=close --position-id=<id> — close it immediately
+  
+  
+  java -jar module-app/target/autotrader.jar --mode=trade --action=sell --sl=4597
+  
+  
+  java -jar autotrader.jar --mode=backtest --count=1500
+  
+   java -jar module-app/target/autotrader.jar --mode=backtest --count=1500 \
+    --tradingview.proxy.enabled=true \
+    --tradingview.proxy.host=31.59.20.176 \
+    --tradingview.proxy.port=6754 \
+    --tradingview.proxy.username=rmqfqmcu \
+    --tradingview.proxy.password=yfmjei45o6t6
+
+
+nohup java -jar autotrader.jar --mode=live --live=true > autotrader.log 2>&1 &
+tail -f autotrader.log
+
+
+https://dashboard.webshare.io/13303889/stats/activity?activityFilters=eyJzZWFyY2hWYWx1ZSI6IjMxLjU5LjIwLjE3NiJ9&activityTimestampLte=%222026-05-04T12%3A24%3A28.442Z%22&activityTimestampGte=%222026-05-03T12%3A24%3A28.442Z%22

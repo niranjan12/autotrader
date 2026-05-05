@@ -1,0 +1,118 @@
+//@version=5
+strategy(
+     title       = "Triple EMA + ATR Strategy (XAUUSD 3m)",
+     shorttitle  = "TripleEMA",
+     overlay     = true,
+     margin_long = 100,
+     margin_short= 100
+ )
+
+// ── Inputs ────────────────────────────────────────────────────────────────────
+fastLen      = input.int(9,    "EMA Fast",              group="EMA")
+slowLen      = input.int(21,   "EMA Slow",              group="EMA")
+trendLen     = input.int(200,  "EMA Trend",             group="EMA")
+
+atrLen       = input.int(14,   "ATR Period",            group="ATR / SL")
+slMult       = input.float(1.5,"SL ATR Multiplier",     group="ATR / SL", step=0.1)
+maxSlPts     = input.float(8.0,"Max SL (points)",       group="ATR / SL", step=0.5)
+rrRatio      = input.float(2.0,"Reward : Risk Ratio",   group="ATR / SL", step=0.1)
+
+adxLen       = input.int(7,    "ADX Period",            group="ADX Filter")
+adxThresh    = input.float(10.0,"ADX Min Threshold",    group="ADX Filter", step=1.0)
+
+minBodyRatio = input.float(0.3,"Min Body / ATR Ratio",  group="Signal Filter", step=0.05)
+
+sessionOn    = input.bool(false,"London/NY Session Only",group="Session Filter")
+
+// ── Indicators ────────────────────────────────────────────────────────────────
+ema9   = ta.ema(close, fastLen)
+ema21  = ta.ema(close, slowLen)
+ema200 = ta.ema(close, trendLen)
+atr    = ta.atr(atrLen)
+
+// ADX (manual calculation matching Java AdxIndicator)
+[diPlus, diMinus, adx] = ta.dmi(adxLen, adxLen)
+
+// ── Plots ─────────────────────────────────────────────────────────────────────
+plot(ema9,   "EMA 9",   color=color.new(color.yellow, 0),  linewidth=1)
+plot(ema21,  "EMA 21",  color=color.new(color.orange, 0),  linewidth=1)
+plot(ema200, "EMA 200", color=color.new(color.white,  0),  linewidth=2)
+
+// ── Conditions ────────────────────────────────────────────────────────────────
+
+// Trend zone
+isBull = close > ema200
+isBear = close < ema200
+
+// EMA 9/21 crossover
+crossedAbove = ta.crossover(ema9,  ema21)
+crossedBelow = ta.crossunder(ema9, ema21)
+
+// ADX filter
+adxOk = adx >= adxThresh
+
+// Candle body filter
+bodySize = math.abs(close - open)
+bodyOk   = bodySize >= (minBodyRatio * atr)
+
+// Session filter (London 07-12 UTC, NY 12-17 UTC)
+londonSession = not na(time("3", "0700-1200", "UTC"))
+nySession     = not na(time("3", "1200-1700", "UTC"))
+sessionOk     = sessionOn ? (londonSession or nySession) : true
+
+// ── Signal logic ──────────────────────────────────────────────────────────────
+longSignal  = crossedAbove and isBull and adxOk and bodyOk and sessionOk
+shortSignal = crossedBelow and isBear and adxOk and bodyOk and sessionOk
+
+// ── SL / TP calculation ───────────────────────────────────────────────────────
+longSl  = close - math.min(slMult * atr, maxSlPts)
+longTp  = close + (close - longSl)  * rrRatio
+
+shortSl = close + math.min(slMult * atr, maxSlPts)
+shortTp = close - (shortSl - close) * rrRatio
+
+// ── Strategy entries ──────────────────────────────────────────────────────────
+if longSignal
+    strategy.entry("Long", strategy.long)
+    strategy.exit("Long Exit", "Long",  stop=longSl,  limit=longTp)
+
+if shortSignal
+    strategy.entry("Short", strategy.short)
+    strategy.exit("Short Exit", "Short", stop=shortSl, limit=shortTp)
+
+// ── Signal markers on chart ───────────────────────────────────────────────────
+plotshape(longSignal,  title="LONG",  style=shape.labelup,
+          location=location.belowbar, color=color.new(color.green, 0),
+          textcolor=color.white, text="L", size=size.small)
+
+plotshape(shortSignal, title="SHORT", style=shape.labeldown,
+          location=location.abovebar, color=color.new(color.red, 0),
+          textcolor=color.white, text="S", size=size.small)
+
+// ── SL / TP lines on signal bar ───────────────────────────────────────────────
+plotshape(longSignal,  title="Long SL",  style=shape.cross,
+          location=location.absolute, color=color.red,
+          size=size.tiny)
+
+// Highlight bars where ADX is below threshold (choppy — would be skipped)
+bgcolor(adx < adxThresh ? color.new(color.gray, 90) : na, title="Low ADX / Choppy")
+
+// ── Info table ────────────────────────────────────────────────────────────────
+var table infoTable = table.new(position.top_right, 2, 6,
+     bgcolor=color.new(color.black, 70), border_width=1)
+
+if barstate.islast
+    table.cell(infoTable, 0, 0, "EMA Fast",  text_color=color.gray)
+    table.cell(infoTable, 1, 0, str.tostring(fastLen), text_color=color.yellow)
+    table.cell(infoTable, 0, 1, "EMA Slow",  text_color=color.gray)
+    table.cell(infoTable, 1, 1, str.tostring(slowLen),  text_color=color.orange)
+    table.cell(infoTable, 0, 2, "EMA Trend", text_color=color.gray)
+    table.cell(infoTable, 1, 2, str.tostring(trendLen), text_color=color.white)
+    table.cell(infoTable, 0, 3, "ADX",       text_color=color.gray)
+    table.cell(infoTable, 1, 3, str.tostring(math.round(adx, 1)),
+               text_color=adx >= adxThresh ? color.green : color.red)
+    table.cell(infoTable, 0, 4, "ATR",       text_color=color.gray)
+    table.cell(infoTable, 1, 4, str.tostring(math.round(atr, 2)), text_color=color.white)
+    table.cell(infoTable, 0, 5, "Trend",     text_color=color.gray)
+    table.cell(infoTable, 1, 5, isBull ? "BULL" : "BEAR",
+               text_color=isBull ? color.green : color.red)

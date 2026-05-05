@@ -1,0 +1,30 @@
+{
+  "activeStrategy": "SuperTrendMA",
+  "symbol":         "VANTAGEMARKETS:XAUUSD",
+  "timeframe":      "5",
+  "historyCount":   300,
+  "liveTrading":    false,
+  "sessionFilter": {
+    "enabled":      true,
+    "startHourUTC": 7,
+    "endHourUTC":   20
+  },
+  "riskManagement": {
+    "maxRiskPercentPerTrade": 1.0,
+    "maxDailyLossPercent":   3.0,
+    "maxOpenPositions":      2,
+    "minRiskReward":         2.0
+  },
+  "SuperTrendMA": {
+    "maType":        "EMA",
+    "maLength":      100,
+    "atrPeriod":     10,
+    "atrMultiplier": 0.5,
+    "useATR":        true,
+    "t3Factor":      0.7
+  },
+  "PrevWeekHL": {
+    "takeProfitPoints": 100,
+    "stopLossPoints":   10
+  }
+}

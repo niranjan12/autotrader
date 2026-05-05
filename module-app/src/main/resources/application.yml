@@ -1,0 +1,111 @@
+db:
+  enabled: false   # set to true once RDS / MySQL is configured
+
+spring:
+  main:
+    banner-mode: off
+  # ── Datasource (only used when db.enabled=true) ──────────────────────────
+  datasource:
+    url: jdbc:mysql://localhost:3306/tradingbot?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&connectionTimeZone=UTC
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: root
+    password: tiger
+  sql:
+    init:
+      mode: always                     # run schema.sql on every startup (CREATE IF NOT EXISTS)
+      schema-locations: classpath:schema.sql
+
+tradingview:
+  websocket:
+    url: wss://data.tradingview.com/socket.io/websocket
+    connect-timeout-sec: 30
+    default-history-count: 300
+    auto-reconnect: true
+    reconnect-delay-ms: 5000
+  proxy:
+    enabled: true          # set to true on EC2 to route TV WebSocket through residential proxy
+    host: 31.59.20.176
+    port: 6754
+    username: rmqfqmcu
+    password: yfmjei45o6t6
+
+strategy:
+  regime:
+    swing-lookback: 10
+    volatility-avoid-threshold: 2.5
+    breakout-compression-ratio: 0.5
+    trend-swing-count: 3
+  risk:
+    reward-ratio: 2.0
+    max-trades-per-session: 2
+  liquidity-sweep:
+    swing-strength: 3
+    ob-proximity-pct: 0.3
+
+  pdhl-breakout:
+    atr-period: 14
+    sl-atr-multiplier: 1.5
+    reward-ratio: 2.0
+    proximity-points: 10.0      # informational zone width around PDH/PDL in price points
+    session-filter-enabled: false
+
+  orb:
+    window-open-hour: 7         # opening range start: 07:00 UTC (London open)
+    window-open-minute: 0
+    window-close-hour: 7        # opening range end:   07:30 UTC
+    window-close-minute: 30
+    min-or-range-points: 3.0    # minimum OR size — skip if range is too tight
+    atr-period: 14
+    sl-atr-multiplier: 1.5
+    reward-ratio: 2.0
+
+  ema200-breakout:
+    ema-period: 200                   # EMA period for the breakout level
+
+  triple-ema:
+    fast-period: 9                       # EMA fast line
+    slow-period: 21                      # EMA slow line
+    trend-period: 200                    # EMA macro trend
+    atr-period: 14                       # ATR period for dynamic SL
+    sl-atr-multiplier: 1.5               # SL = entry ± (multiplier × ATR)
+    min-body-atr-ratio: 0.3              # signal candle body must be >= 30% of ATR
+    adx-period: 7                       # ADX period
+    adx-min-threshold: 10.0              # skip trade if ADX below this (choppy/ranging)
+    max-sl-pts: 8.0                      # hard cap on SL distance in points
+    reward-ratio: 2.0                    # TP = entry ± (risk × ratio)
+    session-filter-enabled: false        # set to true to restrict trades to London/NY session only
+
+backtest:
+  cooldown-minutes: 0                # minimum gap between trades (applies to backtest, paper, live)
+
+logging:
+  file:
+    name: ./logs/autotrader.log
+  level:
+    root: OFF
+    com.trader: INFO
+    org.springframework.boot.SpringApplication: OFF
+  pattern:
+    console: "%d{HH:mm:ss} [%level] %logger{20} — %msg%n"
+
+trading:
+  symbols: VANTAGE:XAUUSD.tv   # comma-separated; @Value splits into List<String>
+  timeframe: "1"                # "1", "3", or "5"
+  setup: EMA200_BREAKOUT        # active setup: TRIPLE_EMA_ATR | EMA200_BREAKOUT | PDHL_BREAKOUT | ORB
+  log-file: ./logs/trade_log.jsonl  # used when db.enabled=false
+
+executor:
+  lot-size: 0.01                       # position size in lots (0.01 = micro lot)
+  max-concurrent-positions: 1          # never hold more than 1 position at once
+  max-trades-per-day: 50                # daily trade limit (resets at midnight UTC)
+
+report:
+  excel:
+    output-path: ./reports/trade_journal.xlsx
+    schedule: "0 0 18 * * *"          # 18:00 UTC daily (after NY session close)
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

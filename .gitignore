@@ -1,0 +1,25 @@
+target/
+*.class
+*.jar
+*.war
+
+# Credentials — NEVER commit these
+credentials.json
+
+# Logs and data
+logs/
+data/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.eclipse
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Crash dumps and reports
+*.stackdump
+reports/
